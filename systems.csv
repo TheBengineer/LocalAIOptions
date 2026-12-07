@@ -1,0 +1,49 @@
+id,system,price_usd,vram_gb,aggregate_bw,scaling,effective_bw,gbps_per_1000usd,usd_per_gb,category,note
+1,MI25 16G,115,16,484,1.0,484,4209,7.2,server,"$75 card + shroud, gfx900, ancient"
+2,RTX 2060 12G,275,12,336,1.0,336,1222,22.9,consumer,cheapest 12GB CUDA (single card)
+3,Tesla P100 16G,290,16,732,1.0,732,2524,18.1,server,"$250 card + cooling, no tensor cores"
+4,Tesla P40 24G,350,24,346,1.0,346,989,14.6,server,"$320 + fan shroud, Pascal"
+5,Tesla V100 16G PCIe,360,16,900,1.0,900,2500,22.5,server,"$300 card + shroud, CUDA 12 only"
+6,Radeon VII 16G,400,16,1024,1.0,1024,2560,25.0,consumer,"gfx906, noisy but 1 TB/s"
+7,Tesla T4 16G,490,16,320,1.0,320,653,30.6,server,"70W, still software-supported"
+8,MI60 32G,590,32,1024,1.0,1024,1736,18.4,server,"gfx906, ROCm dropped"
+9,RTX 2080 Ti 22G mod,700,22,616,1.0,616,880,31.8,mod,"resoldered 22GB, no bf16, $697 sold median"
+10,2x Tesla P40,700,48,692,0.8,554,791,14.6,server,two passive cards + fans
+11,MI50 32G,750,32,1024,1.0,1024,1365,23.4,server,"Vulkan only, fan shroud needed"
+12,Titan RTX 24G,922,24,672,1.0,672,729,38.4,consumer,"Turing, no bf16"
+13,Radeon Pro W6800 32G,950,32,512,1.0,512,539,29.7,pro,"ROCm, cheap 32GB"
+14,Arc Pro B60 24G,950,24,456,1.0,456,480,39.6,pro,"Intel, SYCL/Vulkan, 200W"
+15,MI100 32G,1100,32,1229,1.0,1229,1117,34.4,server,"ROCm supported, 2026 era"
+16,RX 7900 XTX 24G,1130,24,960,1.0,960,850,47.1,consumer,"ROCm, used median $1,129"
+17,Tesla V100 32G SXM2,1230,32,900,1.0,900,732,38.4,server,$900 card + $130 adapter + cooling
+18,2x MI50 32G,1570,64,2048,0.8,1638,1044,24.5,server,"Vulkan, shrouds + PSU"
+19,2x RTX 2080 Ti 22G,1650,44,1232,0.9,1109,672,37.5,mod,"NVLink pair, 2x platform"
+20,RTX 3090,1750,24,936,1.0,936,535,72.9,consumer,reuse X570 + $150 PSU
+21,Radeon AI PRO R9700,2000,32,640,1.0,640,320,62.5,pro,"current ROCm, warranty"
+22,Arc Pro B70 32G,2150,32,608,1.0,608,283,67.2,pro,"Intel 32GB, street $1.3-2.1k"
+23,2x Tesla V100 32G,2312,64,1800,0.8,1440,623,36.1,server,"SXM2->PCIe adapters, no NVLink"
+24,Mac Studio M5 Max 36G,2499,36,614,1.0,614,246,69.4,unified,"base M5 Max, 614 GB/s"
+25,4x Tesla P40,2900,96,1388,0.7,972,335,30.2,server,"Pascal, CUDA 12 only, cheap VRAM"
+26,2x RTX 3090 (x16+x4),3450,48,1872,0.8,1498,434,71.9,consumer,"no NVLink, second card via chipset"
+27,Strix Halo 128G,3500,128,256,1.0,256,73,27.3,unified,128GB LPDDR5X mini PC
+28,2x RTX 3090 NVLink,3530,48,1872,0.9,1685,477,73.5,consumer,$80 bridge + $250 PSU
+29,NVIDIA A40 48G,3900,48,696,1.0,696,178,81.2,pro,"passive server card, needs airflow"
+30,MI210 64G,4160,64,1638,1.0,1638,394,65.0,server,"ROCm only, passive, $60 shroud"
+31,RTX A6000 48G,4300,48,768,1.0,768,179,89.6,pro,"48GB single card, $4.3k sold median"
+32,4x MI50 128G,4430,128,4096,0.7,2867,647,34.6,server,"EPYC platform + shrouds, Vulkan"
+33,Mac Studio M5 Max 128G,5100,128,614,1.0,614,120,39.8,unified,"128GB config (est.), MLX"
+34,RTX 4090 48G mod,5200,48,1008,1.0,1008,194,108.3,mod,"reboard mod, std drivers, no warranty"
+35,A100 40G PCIe,5300,40,1555,1.0,1555,293,132.5,server,"used $4.4-7k, NVLink pairs"
+36,Mac Studio M5 Ultra 96G,5499,96,1200,1.0,1200,218,57.3,unified,"base M5 Ultra, 1.2 TB/s"
+37,4x V100 32G adapters,5720,128,3600,0.7,2520,441,44.7,server,"SXM2->PCIe adapters, no NVLink"
+38,RTX 5090,6500,32,1792,1.0,1792,276,203.1,consumer,$6.2k street + PSU
+39,DGX Spark 128G,6950,128,273,1.0,273,39,54.3,unified,"GB10, CUDA, 128GB unified"
+40,RTX 6000 Ada 48G,7150,48,960,1.0,960,134,149.0,pro,used median $7.7k
+41,L40S 48G,7800,48,864,1.0,864,111,162.5,pro,"Ada, used $7.5-8.8k"
+42,4x RTX 3090,7900,96,3744,0.8,2995,379,82.3,consumer,"EPYC platform, 2 PSUs"
+43,2x RTX A6000,10100,96,1536,0.9,1382,137,105.2,pro,EPYC platform
+44,2x RTX 4090 48G mod,10900,96,2016,0.9,1814,166,113.5,mod,x16/x4 split is fine
+45,8x V100 32G server,13879,256,7200,0.85,6120,441,54.2,server,"complete used server, NVLink boards"
+46,RTX PRO 6000 96G,14400,96,1792,1.0,1792,124,150.0,pro,used $14.2k
+47,8x RTX 3090,14800,192,7488,0.72,5391,364,77.1,consumer,"mining frame, 3+ PSUs"
+48,Mac Studio M5 Ultra 512G,22299,512,1200,1.0,1200,54,43.6,unified,"512GB + 36-core, 1.2 TB/s"

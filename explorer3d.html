@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local-AI build explorer (3D)</title>
+<style>
+:root{--bg:#fbfbfd;--ink:#111827;--mut:#6b7280;--line:#e5e7eb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:22px 24px 6px}
+h1{margin:0 0 4px;font-size:20px}
+header p{margin:0;color:var(--mut);font-size:12.5px}
+#plot{position:relative;height:58vh;min-height:430px;margin:10px 24px;border:1px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
+canvas{display:block;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+#tip{position:absolute;display:none;pointer-events:none;background:rgba(17,24,39,.93);color:#fff;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.5;white-space:nowrap;z-index:5}
+#bar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin:10px 24px 0;font-size:12.5px;color:#374151}
+#bar label{display:flex;gap:6px;align-items:center;cursor:pointer}
+select{font:inherit}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-left:auto}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.note{margin:8px 24px 0;color:var(--mut);font-size:12px}
+#tablewrap{margin:14px 24px 40px;overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:12px;background:#fff}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:#f3f4f6;cursor:pointer;user-select:none;font-weight:600;z-index:1}
+th:hover{background:#e5e7eb}
+td:first-child,th:first-child{text-align:left}
+tr:hover td{background:#f9fafb}
+.frontier-tag{color:#b45309}
+.num{min-width:96px}
+.cellbar{position:relative;height:16px;border-radius:3px;background:#f3f4f6;overflow:hidden}
+.cellbar .fill{position:absolute;left:0;top:0;bottom:0;background:rgba(37,99,235,.22)}
+.cellbar .txt{position:relative;display:block;padding:0 5px;line-height:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Local-AI build explorer</h1>
+  <p>48 systems &middot; price vs effective bandwidth vs VRAM &middot; bubble = compute &middot; drag to rotate, scroll to zoom, hover a point &middot; hover a table row to highlight it in 3D &middot; gold ring = 3D Pareto frontier</p>
+</header>
+<div id="plot"><canvas id="c"></canvas><div id="tip"></div></div>
+<div id="bar">
+  <label>Class <select id="cat"></select></label>
+  <label><input type="checkbox" id="front"> frontier only</label>
+  <div class="legend" id="legend"></div>
+</div>
+<p class="note">Axes: price, effective aggregate bandwidth, VRAM. Bubble size = compute (approximate dense FP16 tensor TFLOPS; FP32 for Pascal; multi-GPU = sum &times; scaling). Estimates for orientation, not a benchmark.</p>
+<div id="tablewrap"><table id="t"><thead></thead><tbody></tbody></table></div>
+<script>
+const DATA = [{"name": "MI25 16G", "cat": "server", "price": 115, "vram": 16, "bw": 484, "tflops": 25}, {"name": "RTX 2060 12G", "cat": "consumer", "price": 275, "vram": 12, "bw": 336, "tflops": 52}, {"name": "Tesla P100 16G", "cat": "server", "price": 290, "vram": 16, "bw": 732, "tflops": 19}, {"name": "Tesla P40 24G", "cat": "server", "price": 350, "vram": 24, "bw": 346, "tflops": 12}, {"name": "Tesla V100 16G PCIe", "cat": "server", "price": 360, "vram": 16, "bw": 900, "tflops": 112}, {"name": "Radeon VII 16G", "cat": "consumer", "price": 400, "vram": 16, "bw": 1024, "tflops": 27}, {"name": "Tesla T4 16G", "cat": "server", "price": 490, "vram": 16, "bw": 320, "tflops": 65}, {"name": "MI60 32G", "cat": "server", "price": 590, "vram": 32, "bw": 1024, "tflops": 29}, {"name": "RTX 2080 Ti 22G mod", "cat": "mod", "price": 700, "vram": 22, "bw": 616, "tflops": 108}, {"name": "2x Tesla P40", "cat": "server", "price": 700, "vram": 48, "bw": 554, "tflops": 19}, {"name": "MI50 32G", "cat": "server", "price": 750, "vram": 32, "bw": 1024, "tflops": 27}, {"name": "Titan RTX 24G", "cat": "consumer", "price": 922, "vram": 24, "bw": 672, "tflops": 130}, {"name": "Radeon Pro W6800 32G", "cat": "pro", "price": 950, "vram": 32, "bw": 512, "tflops": 27}, {"name": "Arc Pro B60 24G", "cat": "pro", "price": 950, "vram": 24, "bw": 456, "tflops": 98}, {"name": "MI100 32G", "cat": "server", "price": 1100, "vram": 32, "bw": 1229, "tflops": 184}, {"name": "RX 7900 XTX 24G", "cat": "consumer", "price": 1130, "vram": 24, "bw": 960, "tflops": 123}, {"name": "Tesla V100 32G SXM2", "cat": "server", "price": 1230, "vram": 32, "bw": 900, "tflops": 125}, {"name": "2x MI50 32G", "cat": "server", "price": 1570, "vram": 64, "bw": 1638, "tflops": 43}, {"name": "2x RTX 2080 Ti 22G", "cat": "mod", "price": 1650, "vram": 44, "bw": 1109, "tflops": 194}, {"name": "RTX 3090", "cat": "consumer", "price": 1750, "vram": 24, "bw": 936, "tflops": 71}, {"name": "Radeon AI PRO R9700", "cat": "pro", "price": 2000, "vram": 32, "bw": 640, "tflops": 75}, {"name": "Arc Pro B70 32G", "cat": "pro", "price": 2150, "vram": 32, "bw": 608, "tflops": 120}, {"name": "2x Tesla V100 32G", "cat": "server", "price": 2312, "vram": 64, "bw": 1440, "tflops": 200}, {"name": "Mac Studio M5 Max 36G", "cat": "unified", "price": 2499, "vram": 36, "bw": 614, "tflops": 35}, {"name": "4x Tesla P40", "cat": "server", "price": 2900, "vram": 96, "bw": 972, "tflops": 34}, {"name": "2x RTX 3090 (x16+x4)", "cat": "consumer", "price": 3450, "vram": 48, "bw": 1498, "tflops": 114}, {"name": "Strix Halo 128G", "cat": "unified", "price": 3500, "vram": 128, "bw": 256, "tflops": 30}, {"name": "2x RTX 3090 NVLink", "cat": "consumer", "price": 3530, "vram": 48, "bw": 1685, "tflops": 128}, {"name": "NVIDIA A40 48G", "cat": "pro", "price": 3900, "vram": 48, "bw": 696, "tflops": 150}, {"name": "MI210 64G", "cat": "server", "price": 4160, "vram": 64, "bw": 1638, "tflops": 181}, {"name": "RTX A6000 48G", "cat": "pro", "price": 4300, "vram": 48, "bw": 768, "tflops": 155}, {"name": "4x MI50 128G", "cat": "server", "price": 4430, "vram": 128, "bw": 2867, "tflops": 76}, {"name": "Mac Studio M5 Max 128G", "cat": "unified", "price": 5100, "vram": 128, "bw": 614, "tflops": 35}, {"name": "RTX 4090 48G mod", "cat": "mod", "price": 5200, "vram": 48, "bw": 1008, "tflops": 165}, {"name": "A100 40G PCIe", "cat": "server", "price": 5300, "vram": 40, "bw": 1555, "tflops": 312}, {"name": "Mac Studio M5 Ultra 96G", "cat": "unified", "price": 5499, "vram": 96, "bw": 1200, "tflops": 70}, {"name": "4x V100 32G adapters", "cat": "server", "price": 5720, "vram": 128, "bw": 2520, "tflops": 314}, {"name": "RTX 5090", "cat": "consumer", "price": 6500, "vram": 32, "bw": 1792, "tflops": 210}, {"name": "DGX Spark 128G", "cat": "unified", "price": 6950, "vram": 128, "bw": 273, "tflops": 125}, {"name": "RTX 6000 Ada 48G", "cat": "pro", "price": 7150, "vram": 48, "bw": 960, "tflops": 366}, {"name": "L40S 48G", "cat": "pro", "price": 7800, "vram": 48, "bw": 864, "tflops": 362}, {"name": "4x RTX 3090", "cat": "consumer", "price": 7900, "vram": 96, "bw": 2995, "tflops": 227}, {"name": "2x RTX A6000", "cat": "pro", "price": 10100, "vram": 96, "bw": 1382, "tflops": 279}, {"name": "2x RTX 4090 48G mod", "cat": "mod", "price": 10900, "vram": 96, "bw": 1814, "tflops": 297}, {"name": "8x V100 32G server", "cat": "server", "price": 13879, "vram": 256, "bw": 6120, "tflops": 762}, {"name": "RTX PRO 6000 96G", "cat": "pro", "price": 14400, "vram": 96, "bw": 1792, "tflops": 500}, {"name": "8x RTX 3090", "cat": "consumer", "price": 14800, "vram": 192, "bw": 5391, "tflops": 409}, {"name": "Mac Studio M5 Ultra 512G", "cat": "unified", "price": 22299, "vram": 512, "bw": 1200, "tflops": 70}];
+const CATS = {consumer:'#2563eb', pro:'#7c3aed', server:'#dc2626', mod:'#ea580c', unified:'#16a34a'};
+const maxP = Math.max(...DATA.map(d=>d.price));
+const maxB = Math.max(...DATA.map(d=>d.bw));
+const maxT = Math.max(...DATA.map(d=>d.tflops));
+const maxV = Math.max(...DATA.map(d=>d.vram));
+
+DATA.forEach((p,i)=>{
+  p.i = i;
+  p.frontier = !DATA.some((q,j)=> i!==j && q.price<=p.price && q.bw>=p.bw && q.vram>=p.vram &&
+                                      (q.price<p.price || q.bw>p.bw || q.vram>p.vram));
+  p.bwpk = p.bw/p.price*1000;
+  p.tfpk = p.tflops/p.price*1000;
+  p.usdgb = p.price/p.vram;
+});
+const perfRaw = d => Math.sqrt((d.bw/maxB)*(d.tflops/maxT))/(d.price/maxP);
+const maxPerf = Math.max(...DATA.map(perfRaw));
+DATA.forEach(d=> d.perf = perfRaw(d)/maxPerf*100);
+
+const canvas = document.getElementById('c'), ctx = canvas.getContext('2d'), tip = document.getElementById('tip');
+let W=800, H=520, dpr = window.devicePixelRatio || 1;
+let yaw=-0.65, pitch=0.32, dist=3.2;
+let PROJ = [];
+let hoverRow = null;
+
+function project(x,y,z){
+  const X=x-0.5, Y=y-0.5, Z=z-0.5;
+  const cy=Math.cos(yaw), sy=Math.sin(yaw);
+  const X1=cy*X+sy*Z, Z1=-sy*X+cy*Z;
+  const cp=Math.cos(pitch), sp=Math.sin(pitch);
+  const Y1=cp*Y-sp*Z1, Z2=sp*Y+cp*Z1;
+  const f=2.0/(dist-Z2), s=Math.min(W,H)*0.8;
+  return {x: W/2+X1*f*s, y: H/2-Y1*f*s, z: Z2, f};
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const corners=[];
+  for(const x of [0,1]) for(const y of [0,1]) for(const z of [0,1]) corners.push(project(x,y,z));
+  const edges=[[0,1],[0,2],[0,4],[1,3],[1,5],[2,3],[2,6],[3,7],[4,5],[4,6],[5,7],[6,7]];
+  ctx.strokeStyle='rgba(107,114,128,.22)'; ctx.lineWidth=1;
+  for(const [a,b] of edges){ ctx.beginPath(); ctx.moveTo(corners[a].x,corners[a].y); ctx.lineTo(corners[b].x,corners[b].y); ctx.stroke(); }
+  const o=corners[0];
+  const ends=[
+    {p:corners[4], label:'price $'+maxP.toLocaleString()},
+    {p:corners[2], label:Math.round(maxB).toLocaleString()+' GB/s'},
+    {p:corners[1], label:maxV+' GB VRAM'}
+  ];
+  ctx.strokeStyle='#9ca3af'; ctx.lineWidth=1.5; ctx.font='12px system-ui,sans-serif'; ctx.fillStyle='#4b5563';
+  for(const e of ends){
+    ctx.beginPath(); ctx.moveTo(o.x,o.y); ctx.lineTo(e.p.x,e.p.y); ctx.stroke();
+    ctx.fillText(e.label, e.p.x+6, e.p.y+4);
+  }
+  PROJ = filtered().map(d=>({d, p:project(d.price/maxP, d.bw/maxB, d.vram/maxV)}))
+                   .sort((a,b)=>a.p.z-b.p.z);
+  for(const {d,p} of PROJ){
+    const r = Math.min(16, 3.5+Math.sqrt(d.tflops)*0.42);
+    if(d.frontier){
+      ctx.beginPath(); ctx.arc(p.x,p.y,r+3,0,7);
+      ctx.strokeStyle='#f59e0b'; ctx.lineWidth=2; ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(p.x,p.y,r,0,7);
+    ctx.fillStyle = CATS[d.cat] || '#888';
+    ctx.globalAlpha = .82; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  if(hoverRow!==null){
+    const o = PROJ.find(p=>p.d.i===hoverRow);
+    if(o){
+      ctx.beginPath(); ctx.arc(o.p.x,o.p.y,13,0,7); ctx.strokeStyle='rgba(17,24,39,.3)'; ctx.lineWidth=1.5; ctx.stroke();
+      ctx.beginPath(); ctx.arc(o.p.x,o.p.y,10,0,7); ctx.strokeStyle='#111827'; ctx.lineWidth=2.5; ctx.stroke();
+      ctx.font='bold 12px system-ui,sans-serif'; ctx.fillStyle='#111827';
+      ctx.fillText(o.d.name, o.p.x+16, o.p.y+4);
+    }
+  }
+}
+
+function resize(){
+  const r = canvas.parentElement.getBoundingClientRect();
+  W = Math.max(320, r.width); H = Math.max(320, r.height);
+  canvas.width = Math.round(W*dpr); canvas.height = Math.round(H*dpr);
+  canvas.style.width = W+'px'; canvas.style.height = H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  draw();
+}
+
+function hover(e){
+  const r = canvas.getBoundingClientRect();
+  const mx = e.clientX-r.left, my = e.clientY-r.top;
+  let best=null, bd=14;
+  for(const o of PROJ){
+    const dd = Math.hypot(o.p.x-mx, o.p.y-my);
+    if(dd<bd){ bd=dd; best=o; }
+  }
+  if(!best){ tip.style.display='none'; return; }
+  const d = best.d;
+  tip.style.display='block';
+  tip.style.left = Math.min(W-220, mx+14)+'px';
+  tip.style.top = (my+14)+'px';
+  tip.innerHTML = '<b>'+d.name+'</b><br>'+'$'+d.price.toLocaleString()+' &middot; '+d.vram+' GB &middot; '+d.cat+'<br>'+
+    Math.round(d.bw)+' GB/s &middot; '+Math.round(d.tflops)+' TFLOPS<br>'+
+    Math.round(d.bwpk)+' GB/s per $1k &middot; $'+Math.round(d.usdgb)+'/GB'+
+    (d.frontier?'<br><span style="color:#fbbf24">Pareto frontier</span>':'');
+}
+
+let drag=null;
+canvas.addEventListener('pointerdown', e=>{ drag={x:e.clientX,y:e.clientY}; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e=>{
+  if(drag){
+    yaw += (e.clientX-drag.x)*0.008;
+    pitch = Math.max(-1.25, Math.min(1.25, pitch+(e.clientY-drag.y)*0.008));
+    drag = {x:e.clientX, y:e.clientY};
+    draw();
+  } else { hover(e); }
+});
+canvas.addEventListener('pointerup', ()=>{ drag=null; });
+canvas.addEventListener('pointerleave', ()=>{ drag=null; tip.style.display='none'; });
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  dist = Math.max(2.2, Math.min(6, dist+e.deltaY*0.0012));
+  draw();
+}, {passive:false});
+
+const COLS = [
+  {k:'name', t:'System', f:d=>d.name},
+  {k:'cat', t:'Class', f:d=>d.cat},
+  {k:'price', t:'Price', v:d=>d.price, f:d=>'$'+d.price.toLocaleString()},
+  {k:'vram', t:'VRAM', v:d=>d.vram, f:d=>d.vram+' GB'},
+  {k:'bw', t:'Eff. GB/s', v:d=>d.bw, f:d=>Math.round(d.bw)},
+  {k:'tflops', t:'TFLOPS', v:d=>d.tflops, f:d=>Math.round(d.tflops)},
+  {k:'bwpk', t:'GB/s per $1k', v:d=>d.bwpk, f:d=>Math.round(d.bwpk)},
+  {k:'tfpk', t:'TFLOPS per $1k', v:d=>d.tfpk, f:d=>Math.round(d.tfpk)},
+  {k:'usdgb', t:'$/GB', v:d=>d.usdgb, f:d=>'$'+d.usdgb.toFixed(0)},
+  {k:'perf', t:'Perf/$ (rel)', v:d=>d.perf, f:d=>d.perf.toFixed(0)}
+];
+let sortKey='perf', sortDir=-1, catFilter='all', frontierOnly=false;
+const thead = document.querySelector('#t thead'), tbody = document.querySelector('#t tbody');
+
+function filtered(){
+  return DATA.filter(d => (catFilter==='all' || d.cat===catFilter) && (!frontierOnly || d.frontier));
+}
+function renderHead(){
+  thead.innerHTML = '<tr>'+COLS.map(c=>'<th data-k="'+c.k+'">'+c.t+(c.k===sortKey?(sortDir<0?' \u25BC':' \u25B2'):'')+'</th>').join('')+'</tr>';
+  thead.querySelectorAll('th').forEach(th=>th.onclick=()=>{
+    const k=th.dataset.k;
+    if(k===sortKey) sortDir*=-1;
+    else { sortKey=k; sortDir=(k==='name'||k==='cat')?1:-1; }
+    renderHead(); renderTable();
+  });
+}
+function renderTable(){
+  const rows = filtered();
+  const col = COLS.find(c=>c.k===sortKey);
+  rows.sort((a,b)=>{
+    if(!col.v) return sortDir*col.f(a).localeCompare(col.f(b));
+    return sortDir*(col.v(a)-col.v(b));
+  });
+  const colMax = {};
+  rows.forEach(r=>COLS.forEach(c=>{ if(c.v) colMax[c.k]=Math.max(colMax[c.k]||0, c.v(r)); }));
+  tbody.innerHTML = rows.map(d=>'<tr data-i="'+d.i+'">'+COLS.map(c=>{
+    if(c.k==='name') return '<td>'+d.name+(d.frontier?' <span class="frontier-tag">\u2605</span>':'')+'</td>';
+    if(!c.v) return '<td>'+c.f(d)+'</td>';
+    const pct = colMax[c.k] ? Math.max(2, c.v(d)/colMax[c.k]*100) : 0;
+    return '<td class="num"><div class="cellbar"><span class="fill" style="width:'+pct.toFixed(1)+'%"></span><span class="txt">'+c.f(d)+'</span></div></td>';
+  }).join('')+'</tr>').join('');
+  tbody.querySelectorAll('tr').forEach(tr=>{
+    tr.addEventListener('mouseenter', ()=>{ hoverRow=+tr.dataset.i; draw(); });
+    tr.addEventListener('mouseleave', ()=>{ hoverRow=null; draw(); });
+  });
+}
+
+const catSel = document.getElementById('cat');
+catSel.innerHTML = '<option value="all">all</option>'+Object.keys(CATS).map(c=>'<option>'+c+'</option>').join('');
+catSel.onchange = e=>{ catFilter=e.target.value; draw(); renderTable(); };
+document.getElementById('front').onchange = e=>{ frontierOnly=e.target.checked; draw(); renderTable(); };
+document.getElementById('legend').innerHTML =
+  Object.entries(CATS).map(([k,v])=>'<span><i class="dot" style="background:'+v+'"></i>'+k+'</span>').join('')+
+  '<span><i class="dot" style="background:#fff;border:2px solid #f59e0b"></i>frontier</span>';
+
+renderHead(); renderTable(); resize();
+window.addEventListener('resize', resize);
+</script>
+</body>
+</html>
