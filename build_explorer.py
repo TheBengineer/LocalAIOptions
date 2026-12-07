@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate explorer3d.html from systems.csv + approximate compute figures.
+"""Generate index.html from systems.csv + approximate compute figures.
 
 Compute = dense FP16 tensor TFLOPS (FP32 for Pascal, whose FP16 is crippled),
 per GPU, then summed across GPUs and multiplied by the same scaling used for
@@ -312,5 +312,5 @@ window.addEventListener('resize', resize);
 """
 
 html = HTML.replace("__N__", str(len(rows))).replace("__DATA__", json.dumps(rows))
-open("explorer3d.html", "w").write(html)
-print(f"wrote explorer3d.html ({len(rows)} systems)")
+open("index.html", "w").write(html)
+print(f"wrote index.html ({len(rows)} systems)")
